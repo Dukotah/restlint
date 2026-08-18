@@ -180,6 +180,7 @@ function parseLine(rawLine, lineNumber) {
 // If the text is a JSON OpenAPI/Swagger doc (or a bare paths object),
 // extract endpoints. Returns array of { method, path } or null if not JSON.
 export function extractOpenApi(text) {
+  if (typeof text !== 'string') return null;
   const t = text.trim();
   if (!(t.startsWith('{') || t.startsWith('['))) return null;
   let doc;
@@ -228,6 +229,12 @@ export function extractOpenApi(text) {
 export function parseInput(text) {
   const parseErrors = [];
   const endpoints = [];
+
+  // Defensive: this is a public API. Coerce non-string input to a string
+  // rather than throwing (null/undefined/number all become empty-ish text).
+  if (typeof text !== 'string') {
+    text = text == null ? '' : String(text);
+  }
 
   const openApi = extractOpenApi(text);
   if (openApi) {

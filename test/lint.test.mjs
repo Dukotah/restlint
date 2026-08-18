@@ -524,6 +524,15 @@ test('markdown: escapes pipe characters in cells', () => {
   assert.ok(rows.length >= 1);
 });
 
+test('markdown: a literal pipe in a path is backslash-escaped, not row-breaking', () => {
+  // A pipe in the path would otherwise inject a spurious table column.
+  const md = toMarkdown(lint('GET /get|Users'));
+  const row = md.split('\n').find((l) => l.startsWith('| ') && l.includes('mixed-casing'));
+  assert.ok(row, 'expected a violation row');
+  assert.ok(row.includes('\\|'), 'pipe should be escaped as \\|');
+  assert.ok(!/[^\\]\|Users/.test(row), 'no unescaped pipe should remain');
+});
+
 // ---------------------------------------------------------------------------
 // Hostile / malformed / unicode input
 // ---------------------------------------------------------------------------
@@ -532,6 +541,22 @@ test('hostile: empty string does not throw', () => {
   const r = lint('');
   assert.equal(r.endpointCount, 0);
   assert.equal(r.violations.length, 0);
+});
+
+test('hostile: non-string input is coerced, not thrown on', () => {
+  // lint() is a public export; bad input must not crash callers.
+  for (const bad of [null, undefined, 123, {}, []]) {
+    const r = lint(bad);
+    // Must return a well-formed report rather than throwing.
+    assert.ok(typeof r.score === 'number');
+    assert.ok(Array.isArray(r.violations));
+    assert.ok(typeof r.endpointCount === 'number');
+  }
+  // null/undefined specifically yield an empty parse.
+  assert.equal(lint(null).endpointCount, 0);
+  assert.equal(lint(undefined).endpointCount, 0);
+  assert.equal(extractOpenApi(null), null);
+  assert.equal(extractOpenApi(42), null);
 });
 
 test('hostile: whitespace-only does not throw', () => {
